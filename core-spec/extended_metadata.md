@@ -25,13 +25,13 @@
 
 ## Overview
 
-This proposal adds optional properties that describe how fields and metrics are presented and interpreted: display names, grouping, visibility in field lists, KPI polarity, default aggregation and time bucket, display format, semantic type, measurement, sort order and glossary references. The normative definitions are in [Extended Metadata](spec.md#extended-metadata). This document records rationale and review decisions.
+This proposal adds optional properties that describe how fields and metrics are presented and interpreted: display names, grouping, visibility in field lists, KPI polarity, default aggregation and time bucket, display format, semantic type, measurement, sort order and glossary references. It also proposes an object identifier for datasets, fields, metrics and relationships. The normative definitions are in [Extended Metadata](spec.md#extended-metadata). This document records rationale and review decisions.
 
 ## Principles
 
 - **Non-executional.** No property changes query results.
 - **Explicit vs. unset.** Where "do nothing" differs from "no preference", the vocabulary has a value for the first (`default_aggregation: none`, `default_time_granularity: auto`), and omission means the second.
-- **Closed vocabularies** for values consumers act on, so an unknown value fails validation.
+- **Closed vocabularies** for enumerated preferences consumers act on, so an unknown enum value fails validation. Identifiers such as `object_id` remain opaque strings.
 - **References are checked.** A rule that names another field is checked by validation, not only stated.
 
 ## Scope
@@ -39,7 +39,7 @@ This proposal adds optional properties that describe how fields and metrics are 
 | Part | Properties |
 |------|------------|
 | 1 ([#287](https://github.com/apache/ossie/pull/287)) | `display_name`; under `extended_metadata`: `group_labels`, `hidden`, `desired_direction`, `default_aggregation`, `default_time_granularity` |
-| 2 ([#880](https://github.com/apache/ossie/pull/880)) | Under `extended_metadata`: `display_format`, `semantic_type`, `measurement`, `default_sort`, `sort_by`, `glossary_references`; localization rules |
+| 2 ([#880](https://github.com/apache/ossie/pull/880)) | Under `extended_metadata`: `display_format`, `semantic_type`, `measurement`, `default_sort`, and `glossary_references` on fields and metrics; `sort_by` on fields; `object_id` on datasets, fields, metrics and relationships; localization rules |
 
 The split follows review ([jbonofre](https://github.com/apache/ossie/pull/287#pullrequestreview-5939775500), [christianeu-db](https://github.com/apache/ossie/pull/287#pullrequestreview-5669663399)).
 
@@ -49,7 +49,7 @@ The split follows review ([jbonofre](https://github.com/apache/ossie/pull/287#pu
 
 Review asked for the new properties to be grouped, separating properties that affect query semantics from those that do not, as the list grows ([thread](https://github.com/apache/ossie/pull/287#discussion_r4774337378)). The object is named `extended_metadata` rather than `presentation_metadata` because `measurement` and `semantic_type` describe meaning rather than presentation. What its properties share is that none changes query results.
 
-Fields and metrics accept different properties, so each has its own object type, and a property on the wrong one fails validation.
+Fields and metrics accept different properties, so each has its own object type, and a property on the wrong one fails validation. Datasets and relationships accept `object_id` under `extended_metadata`; the presentation properties remain limited to fields and metrics.
 
 ### `display_name`
 
@@ -76,6 +76,12 @@ Values follow the [expression language](expression_language.md). `median`, `stdd
 `auto` was added in review ([thread](https://github.com/apache/ossie/pull/287#issuecomment-6966310073)). Defined on fields only, because a metric's time axis comes from the dimension it is grouped by.
 
 ## Rationale: part 2
+
+### `object_id`
+
+An object can be renamed while remaining the same object. A common opaque identifier gives converters and consumers a place to preserve that identity through edits and round trips without changing name-based query references. The property is optional on datasets, fields, metrics and relationships, and does not require a UUID format.
+
+Native identifiers may be scoped to a vendor or deployment, or identify a source or parent rather than the resulting Ossie object. They are not automatically interchangeable or a complete record of lineage; extensions can retain source-specific identifiers and provenance.
 
 ### `display_format`
 

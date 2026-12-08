@@ -333,6 +333,7 @@ def _fully_populated_document() -> dict:
                 "primary_key": ["id"],
                 "unique_keys": [["id"]],
                 "ai_context": dict(ai_context),
+                "extended_metadata": {"object_id": "dataset-id"},
                 "nonportable_extensions": list(extensions),
                 "fields": [
                     {
@@ -345,6 +346,7 @@ def _fully_populated_document() -> dict:
                         "datatype": "Decimal",
                         "ai_context": dict(ai_context),
                         "extended_metadata": {
+                            "object_id": "field-id",
                             "default_aggregation": "sum",
                             "default_time_granularity": "month",
                             "hidden": False,
@@ -368,6 +370,7 @@ def _fully_populated_document() -> dict:
                         "ai_context": dict(ai_context),
                         "display_name": "Total Amount",
                         "extended_metadata": {
+                            "object_id": "dataset-metric-id",
                             "desired_direction": "higher_is_better",
                             "hidden": False,
                             "group_labels": ["g"],
@@ -391,6 +394,7 @@ def _fully_populated_document() -> dict:
                 "to_columns": ["id"],
                 "cardinality": "OneToOne",
                 "ai_context": dict(ai_context),
+                "extended_metadata": {"object_id": "relationship-id"},
                 "nonportable_extensions": list(extensions),
             }
         ],
@@ -403,6 +407,7 @@ def _fully_populated_document() -> dict:
                 "ai_context": dict(ai_context),
                 "display_name": "Revenue",
                 "extended_metadata": {
+                    "object_id": "model-metric-id",
                     "desired_direction": "higher_is_better",
                     "hidden": False,
                     "group_labels": ["g"],

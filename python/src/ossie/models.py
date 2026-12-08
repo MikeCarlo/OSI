@@ -498,7 +498,15 @@ class OssieGlossaryReference(BaseModel):
     provenance: str | None = Field(default=None, min_length=1)
 
 
-class OssieFieldExtendedMetadata(BaseModel):
+class OssieObjectExtendedMetadata(BaseModel):
+    """Object metadata that does not change query results."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    object_id: StrictStr | None = Field(default=None, min_length=1)
+
+
+class OssieFieldExtendedMetadata(OssieObjectExtendedMetadata):
     """Field metadata that does not change query results."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -516,7 +524,7 @@ class OssieFieldExtendedMetadata(BaseModel):
     glossary_references: list[OssieGlossaryReference] | None = None
 
 
-class OssieMetricExtendedMetadata(BaseModel):
+class OssieMetricExtendedMetadata(OssieObjectExtendedMetadata):
     """Metric metadata that does not change query results."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -611,6 +619,7 @@ class OssieDataset(BaseModel):
     )
     description: str | None = None
     ai_context: OssieAIContext | None = None
+    extended_metadata: OssieObjectExtendedMetadata | None = None
     fields: list[OssieField] | None = None
     # Dataset-scoped: expressions reference this dataset's declared fields by single-part
     # (unqualified) name and its source columns as source.column.
@@ -631,6 +640,7 @@ class OssieRelationship(BaseModel):
     # None when omitted, so a round trip does not add the key. None means MANY_TO_ONE.
     cardinality: OssieCardinality | None = None
     ai_context: OssieAIContext | None = None
+    extended_metadata: OssieObjectExtendedMetadata | None = None
     nonportable_extensions: list[OssieNonportableExtension] | None = None
 
     @model_validator(mode="after")

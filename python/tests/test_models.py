@@ -45,6 +45,7 @@ from ossie import (
     OssieMetricExtendedMetadata,
     OssieNonportableExtension,
     OssieNullsOrder,
+    OssieObjectExtendedMetadata,
     OssieRelationship,
     OssieSemanticModel,
     OssieSemanticTypeToken,
@@ -493,6 +494,7 @@ def test_unknown_field_names_match_the_schema_allowlist() -> None:
         "Expression": OssieExpression,
         "Dimension": OssieDimension,
         "Field": OssieField,
+        "ObjectExtendedMetadata": OssieObjectExtendedMetadata,
         "FieldExtendedMetadata": OssieFieldExtendedMetadata,
         "UnitReference": OssieUnitReference,
         "Measurement": OssieMeasurement,
@@ -851,8 +853,11 @@ def test_extended_metadata_properties_match_core_schema() -> None:
     schema_path = Path(__file__).parents[2] / "core-spec" / "ossie-schema.json"
     defs = json.loads(schema_path.read_text())["$defs"]
 
+    assert defs["Dataset"]["properties"]["extended_metadata"] == {"$ref": "#/$defs/ObjectExtendedMetadata"}
+    assert defs["Relationship"]["properties"]["extended_metadata"] == {"$ref": "#/$defs/ObjectExtendedMetadata"}
     assert defs["Field"]["properties"]["extended_metadata"] == {"$ref": "#/$defs/FieldExtendedMetadata"}
     assert defs["Metric"]["properties"]["extended_metadata"] == {"$ref": "#/$defs/MetricExtendedMetadata"}
+    assert set(OssieObjectExtendedMetadata.model_fields) == set(defs["ObjectExtendedMetadata"]["properties"])
     assert set(OssieFieldExtendedMetadata.model_fields) == set(defs["FieldExtendedMetadata"]["properties"])
     assert set(OssieMetricExtendedMetadata.model_fields) == set(defs["MetricExtendedMetadata"]["properties"])
 
@@ -889,6 +894,80 @@ def test_extended_metadata_round_trips(document_data: dict) -> None:
         assert serialized["datasets"][0]["fields"][0] == expected["datasets"][0]["fields"][0]
         assert serialized["metrics"][0] == expected["metrics"][0]
     assert OssieSemanticModel.from_ossie_yaml(document.to_ossie_yaml()) == document
+
+
+def test_object_ids_round_trip_on_all_supported_objects(document_data: dict) -> None:
+    expected = _with_extended_metadata(document_data)
+    dataset = expected["datasets"][0]
+    dataset["extended_metadata"] = {"object_id": "events-dataset-01"}
+    dataset["fields"][0]["extended_metadata"]["object_id"] = "Vendor:Occurred-At"
+    dataset["metrics"] = [
+        {
+            "name": "event_count",
+            "expression": {"sql": "COUNT(occurred_at)"},
+            "extended_metadata": {"object_id": "vendor:event-count"},
+        }
+    ]
+    expected["metrics"][0]["extended_metadata"]["object_id"] = "vendor:revenue"
+    expected["datasets"].append(
+        {
+            "name": "dates",
+            "source": "catalog.schema.dates",
+            "fields": [{"name": "occurred_at", "expression": {"sql": "occurred_at"}}],
+        }
+    )
+    expected["relationships"] = [
+        {
+            "name": "events_to_dates",
+            "from": "events",
+            "to": "dates",
+            "from_columns": ["occurred_at"],
+            "to_columns": ["occurred_at"],
+            "extended_metadata": {"object_id": "vendor:events-to-dates"},
+        }
+    ]
+
+    document = OssieSemanticModel.model_validate(expected)
+    as_json = document.to_ossie_json()
+    as_yaml = document.to_ossie_yaml()
+    assert json.loads(as_json) == expected
+    assert yaml.safe_load(as_yaml) == expected
+    assert OssieSemanticModel.from_ossie_json(as_json) == document
+    assert OssieSemanticModel.from_ossie_yaml(as_yaml) == document
+
+    renamed = json.loads(as_json)
+    renamed["datasets"][0]["fields"][0]["name"] = "event_time"
+    renamed["datasets"][0]["metrics"][0]["expression"]["sql"] = "COUNT(event_time)"
+    renamed["relationships"][0]["from_columns"] = ["event_time"]
+    field = OssieSemanticModel.model_validate(renamed).datasets[0].fields[0]
+    assert field.extended_metadata.object_id == "Vendor:Occurred-At"
+
+
+@pytest.mark.parametrize(
+    ("model", "required"),
+    [
+        (OssieDataset, {"name": "d", "source": "db.d"}),
+        (OssieField, {"name": "f", "expression": {"sql": "f"}}),
+        (OssieMetric, {"name": "m", "expression": {"sql": "COUNT(f)"}}),
+        (
+            OssieRelationship,
+            {"name": "r", "from": "a", "to": "b", "from_columns": ["id"], "to_columns": ["id"]},
+        ),
+    ],
+    ids=["dataset", "field", "metric", "relationship"],
+)
+@pytest.mark.parametrize("value", ["", 42, {"GUID": None}, b"id"], ids=["empty", "number", "mapping", "bytes"])
+def test_object_id_rejects_invalid_values(model: type[BaseModel], required: dict, value: object) -> None:
+    with pytest.raises(ValidationError, match="object_id"):
+        model.model_validate({**required, "extended_metadata": {"object_id": value}})
+
+
+def test_object_id_is_not_generated_when_omitted(document_data: dict) -> None:
+    document_data["datasets"][0]["extended_metadata"] = {}
+    document_data["datasets"][0]["fields"][0]["extended_metadata"] = {"hidden": False}
+    document = OssieSemanticModel.model_validate(document_data)
+
+    assert json.loads(document.to_ossie_json()) == document_data
 
 
 def test_none_aggregation_is_distinct_from_unset(document_data: dict) -> None:

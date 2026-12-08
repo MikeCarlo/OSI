@@ -175,6 +175,11 @@ datasets:
     # - Referenced from outside the dataset as dataset_name.metric_name.
     metrics: []
 
+    # Optional: Metadata that does not change query results
+    # See core-spec/spec.md#extended-metadata
+    extended_metadata:
+      object_id: string  # Optional non-empty opaque identifier for this object
+
     # Optional: Vendor-specific attributes for extensibility
     nonportable_extensions:
       - vendor_name: string  # Free-form string identifying the vendor
@@ -220,6 +225,11 @@ relationships:
     # Optional: Additional context for AI tools (e.g., synonyms, business context)
     # Helps LLMs understand when and why the datasets should be joined
     ai_context: {}  # see AIContext in ossie-schema.json
+
+    # Optional: Metadata that does not change query results
+    # See core-spec/spec.md#extended-metadata
+    extended_metadata:
+      object_id: string  # Optional non-empty opaque identifier for this object
 
     # Optional: Vendor-specific attributes for extensibility
     nonportable_extensions:
@@ -286,6 +296,9 @@ fields:
     # Optional: Metadata that does not change query results
     # See core-spec/spec.md#extended-metadata
     extended_metadata:
+      # Optional: Non-empty opaque identifier for this object
+      object_id: string
+
       # Optional: Aggregation to suggest for the field
       # Values: sum, avg, min, max, count, count_distinct, median, stddev, variance, none
       # none: do not aggregate implicitly; omitted: no preference
@@ -389,6 +402,9 @@ metrics:
     # Optional: Metadata that does not change query results
     # See core-spec/spec.md#extended-metadata
     extended_metadata:
+      # Optional: Non-empty opaque identifier for this object
+      object_id: string
+
       # Optional: Whether higher is better
       # Values: higher_is_better, lower_is_better, neutral
       desired_direction: string

@@ -82,6 +82,15 @@ def test_ontology_accepts_complete_core_document(ontology_validator):
     ontology_validator.validate(_ontology(_semantic_model()))
 
 
+def test_embedded_model_accepts_object_ids(ontology_validator):
+    model = _semantic_model()
+    dataset = model["datasets"][0]
+    dataset["extended_metadata"] = {"object_id": "orders-id"}
+    dataset["fields"] = [{"name": "amount", "expression": {"sql": "amount"}, "extended_metadata": {"object_id": "amount-id"}}]
+
+    ontology_validator.validate(_ontology(model))
+
+
 @pytest.mark.parametrize("required_property", ["version", "name", "datasets"])
 def test_embedded_model_requires_core_document_properties(ontology_validator, required_property):
     model = _semantic_model()

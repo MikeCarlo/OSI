@@ -321,10 +321,28 @@
       ],
       "additionalProperties": false
     },
+    "ObjectId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque identifier for the Ossie object, independent of its name. See core-spec/spec.md#object-identifier."
+    },
+    "ObjectExtendedMetadata": {
+      "type": "object",
+      "description": "Optional object metadata that does not change query results. See core-spec/spec.md#extended-metadata.",
+      "properties": {
+        "object_id": {
+          "$ref": "#/$defs/ObjectId"
+        }
+      },
+      "additionalProperties": false
+    },
     "FieldExtendedMetadata": {
       "type": "object",
       "description": "Optional field metadata that does not change query results. See core-spec/spec.md#extended-metadata.",
       "properties": {
+        "object_id": {
+          "$ref": "#/$defs/ObjectId"
+        },
         "default_aggregation": {
           "$ref": "#/$defs/DefaultAggregation"
         },
@@ -373,6 +391,9 @@
       "type": "object",
       "description": "Optional metric metadata that does not change query results. See core-spec/spec.md#extended-metadata.",
       "properties": {
+        "object_id": {
+          "$ref": "#/$defs/ObjectId"
+        },
         "desired_direction": {
           "$ref": "#/$defs/DesiredDirection"
         },
@@ -511,6 +532,9 @@
         "ai_context": {
           "$ref": "#/$defs/AIContext"
         },
+        "extended_metadata": {
+          "$ref": "#/$defs/ObjectExtendedMetadata"
+        },
         "fields": {
           "type": "array",
           "items": {
@@ -584,6 +608,9 @@
         },
         "ai_context": {
           "$ref": "#/$defs/AIContext"
+        },
+        "extended_metadata": {
+          "$ref": "#/$defs/ObjectExtendedMetadata"
         },
         "nonportable_extensions": {
           "type": "array",

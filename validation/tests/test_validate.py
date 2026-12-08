@@ -6720,6 +6720,89 @@ def _all_errors(document: dict, core_schema: dict) -> list[str]:
     return [e for e in _VALIDATE.validate_document(document, core_schema) if not isinstance(e, _VALIDATE.ValidationWarning)]
 
 
+def _document_with_object_ids() -> dict:
+    relationship = {
+        "name": "orders_to_customers",
+        "from": "orders",
+        "to": "customers",
+        "from_columns": ["customer_id"],
+        "to_columns": ["id"],
+        "extended_metadata": {"object_id": "vendor:relationship"},
+    }
+    document = _document([_ORDERS, _CUSTOMERS], [relationship])
+    dataset = document["datasets"][0]
+    dataset["extended_metadata"] = {"object_id": "orders-dataset-01"}
+    dataset["fields"][0]["extended_metadata"] = {"object_id": "vendor:field", "hidden": True}
+    dataset["metrics"] = [
+        {
+            "name": "order_count",
+            "expression": {"sql": "COUNT(customer_id)"},
+            "extended_metadata": {"object_id": "vendor:dataset-metric"},
+        }
+    ]
+    document["metrics"] = [
+        {
+            "name": "customer_count",
+            "expression": {"sql": "COUNT(customers.id)"},
+            "extended_metadata": {"object_id": "vendor:model-metric"},
+        }
+    ]
+    return document
+
+
+def _identified_object(document: dict, owner: str) -> dict:
+    return {
+        "dataset": document["datasets"][0],
+        "field": document["datasets"][0]["fields"][0],
+        "dataset_metric": document["datasets"][0]["metrics"][0],
+        "model_metric": document["metrics"][0],
+        "relationship": document["relationships"][0],
+    }[owner]
+
+
+def test_object_ids_validate_on_datasets_fields_metrics_and_relationships(core_schema: dict) -> None:
+    assert _all_errors(_document_with_object_ids(), core_schema) == []
+
+
+def test_object_id_is_not_a_dataset_reference(core_schema: dict) -> None:
+    document = _document_with_object_ids()
+    document["relationships"][0]["to"] = "orders-dataset-01"
+
+    assert _VALIDATE.validate_schema(document, core_schema) == []
+    assert validate_references(document) == [
+        "[Reference] Relationship 'orders_to_customers' in model 'm' references unknown dataset 'orders-dataset-01'"
+    ]
+
+
+@pytest.mark.parametrize("owner", ["dataset", "field", "dataset_metric", "model_metric", "relationship"])
+@pytest.mark.parametrize("value", ["", 42, {"GUID": None}, None], ids=["empty", "number", "mapping", "null"])
+def test_object_id_schema_rejects_invalid_values(core_schema: dict, owner: str, value: object) -> None:
+    document = _document_with_object_ids()
+    _identified_object(document, owner)["extended_metadata"]["object_id"] = value
+
+    errors = _VALIDATE.validate_schema(document, core_schema)
+    assert len(errors) == 1 and "object_id" in errors[0]
+
+
+@pytest.mark.parametrize("owner", ["dataset", "field", "dataset_metric", "model_metric", "relationship"])
+def test_object_id_schema_rejects_top_level_placement(core_schema: dict, owner: str) -> None:
+    document = _document_with_object_ids()
+    obj = _identified_object(document, owner)
+    obj["object_id"] = obj["extended_metadata"].pop("object_id")
+
+    errors = _VALIDATE.validate_schema(document, core_schema)
+    assert len(errors) == 1 and "'object_id' was unexpected" in errors[0]
+
+
+@pytest.mark.parametrize("owner", ["dataset", "relationship"])
+def test_dataset_and_relationship_metadata_reject_field_properties(core_schema: dict, owner: str) -> None:
+    document = _document_with_object_ids()
+    _identified_object(document, owner)["extended_metadata"]["hidden"] = True
+
+    errors = _VALIDATE.validate_schema(document, core_schema)
+    assert len(errors) == 1 and "'hidden' was unexpected" in errors[0]
+
+
 @pytest.mark.parametrize(
     "fields",
     [

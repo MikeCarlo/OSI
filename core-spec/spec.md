@@ -175,6 +175,7 @@ Logical datasets represent business entities or concepts (fact and dimension tab
 | `ai_context` | string/object | No | Additional context for AI tools (e.g., synonyms, common terms) |
 | `fields` | array | No | Row-level attributes for grouping, filtering, and metric expressions |
 | `metrics` | array | No | Dataset-scoped metrics that semantically belong to this dataset; expressions reference its declared fields by single-part name and its source columns as `source.column`, and resolve entirely within it. When the `source` is a measure relation, they may evaluate its measures with `AGG(source.measure)`. See [Metric Scoping](#metric-scoping). |
+| `extended_metadata` | object | No | Metadata that does not change query results. See [Extended Metadata](#extended-metadata). |
 | `nonportable_extensions` | array | No | Vendor-specific attributes |
 
 ### Primary Key Examples
@@ -249,6 +250,7 @@ Relationships connect logical datasets through equality conditions between their
 | `to_columns` | array | Yes | Array of field names in the "to" dataset |
 | `cardinality` | string (enum) | No | `ManyToOne`, `OneToMany`, or `OneToOne`. See [Cardinality](#cardinality). |
 | `ai_context` | string/object | No | Additional context for AI tools |
+| `extended_metadata` | object | No | Metadata that does not change query results. See [Extended Metadata](#extended-metadata). |
 | `nonportable_extensions` | array | No | Vendor-specific attributes |
 
 ### Important Notes
@@ -628,10 +630,11 @@ The relation of an Ossie dataset that has dataset-scoped metrics is a measure re
 
 ## Extended Metadata
 
-`extended_metadata` on a field or metric holds optional properties that do not change query results: an implementation MUST NOT change query results because one is set. Rationale: [Extended Metadata](extended_metadata.md).
+`extended_metadata` on a dataset, field, metric, or relationship holds optional properties that do not change query results: an implementation MUST NOT change query results because one is set. Rationale: [Extended Metadata](extended_metadata.md).
 
 | Property | Applies to | Type |
 |----------|------------|------|
+| `object_id` | dataset, field, metric, relationship | non-empty string |
 | `group_labels` | field, metric | array of strings |
 | `hidden` | field, metric | boolean |
 | `desired_direction` | metric | string (enum) |
@@ -645,6 +648,14 @@ The relation of an Ossie dataset that has dataset-scoped metrics is a measure re
 | `glossary_references` | field, metric | array of objects |
 
 A property on the wrong kind of object, such as `desired_direction` on a field, is a schema error.
+
+### Object identifier
+
+`object_id` is an optional, non-empty opaque string identifying a dataset, field, metric, or relationship independently of its `name`. It need not be a UUID or a URI, and applies to both dataset-scoped and model-scoped metrics. Producers SHOULD preserve it when the same object is renamed or otherwise edited, and consumers SHOULD preserve it through round trips. Omit it when identity is unknown; a matching name alone does not establish continuity.
+
+Expressions, relationship endpoints, and other references continue to use names, not `object_id`. It is not a dataset's `primary_key` or a row identifier.
+
+An ID may be local to a vendor, workspace, or deployment; the same string in different documents does not by itself establish identity. A producer may retain a native ID when it identifies the resulting Ossie object, but a parent or source-reference ID is not a substitute. Keep vendor-specific identifiers and provenance in `nonportable_extensions` where needed. A single ID does not capture one-to-many or many-to-one lineage.
 
 ### Group labels
 
@@ -856,6 +867,8 @@ glossary_references:
 
 The string properties of a field or metric (`display_name`, `description`, `ai_context`, `group_labels`) are in the language the model is written in. This version does not define localized variants.
 
+`object_id` is an opaque identifier, not localized text.
+
 Rendering a value for a locale changes how it is written, not what it is. A consumer MUST NOT present a value in a currency other than its `measurement.unit`, for example `USD` amounts with a `€` symbol.
 
 ### Example
@@ -864,12 +877,15 @@ Rendering a value for a locale changes how it is written, not what it is. A cons
 datasets:
   - name: orders
     source: sales.public.orders
+    extended_metadata:
+      object_id: "orders-dataset-01"
     fields:
       - name: customer_id
         expression:
           sql: customer_id
         display_name: Customer ID
         extended_metadata:
+          object_id: "orders-customer-field-01"
           semantic_type: identifier
           default_aggregation: none
       - name: order_date
@@ -928,6 +944,7 @@ datasets:
           sql: SUM(refund_amount)
         display_name: Total Refunds
         extended_metadata:
+          object_id: "orders-refunds-metric-01"
           desired_direction: lower_is_better
           group_labels: [Revenue]
           default_sort:
@@ -946,6 +963,26 @@ datasets:
             - target: https://schema.org/Rate
               predicate: closeMatch
               provenance: manual
+  - name: customers
+    source: sales.public.customers
+    fields:
+      - name: id
+        expression:
+          sql: id
+relationships:
+  - name: orders_to_customers
+    from: orders
+    to: customers
+    from_columns: [customer_id]
+    to_columns: [id]
+    extended_metadata:
+      object_id: "orders-customers-relationship-01"
+metrics:
+  - name: model_sales
+    expression:
+      sql: SUM(orders.amount)
+    extended_metadata:
+      object_id: "model-sales-metric-01"
 ```
 
 ---
@@ -1293,6 +1330,7 @@ including rationale and migration impact for consumers, see the
   - Relationships may declare `cardinality`: `ManyToOne` (the default), `OneToMany`, or `OneToOne`. Consumers that assume that `from` is the many side must read it. See [Cardinality](#cardinality).
   - Fields and metrics may carry `display_name` and an `extended_metadata` object: `group_labels` and `hidden`, plus `desired_direction` on metrics and `default_aggregation` and `default_time_granularity` on fields. Neither changes query results. See [Extended Metadata](#extended-metadata).
   - `extended_metadata` adds `display_format`, `semantic_type`, `measurement`, `default_sort` and `glossary_references` on fields and metrics, and `sort_by` on fields. See [Extended Metadata](#extended-metadata).
+  - Datasets, fields, metrics and relationships may carry `extended_metadata.object_id`, an optional opaque object identifier that does not change query references or results. See [Object identifier](#object-identifier).
 - **0.1.1** (2025-12-11): Initial release
   - Core semantic model structure
   - Support for datasets, relationships, fields, and metrics
